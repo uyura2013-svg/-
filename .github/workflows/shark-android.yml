@@ -1,0 +1,26 @@
+name: Build Shark APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ['Shark/**', '.github/workflows/shark-android.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Bundle web app
+        run: mkdir -p Shark/app/src/main/assets/www && cp Shark/index.html Shark/style.css Shark/app.js Shark/manifest.json Shark/sw.js Shark/app/src/main/assets/www/
+      - name: Build debug APK
+        working-directory: Shark
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shark-debug-APK
+          path: Shark/app/build/outputs/apk/debug/app-debug.apk
