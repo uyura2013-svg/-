@@ -5,16 +5,18 @@ import android.os.Bundle
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.*
 import androidx.documentfile.provider.DocumentFile
 import java.util.Locale
 
 class MainActivity : Activity() {
-    private lateinit var output: TextView
+    private lateinit var results: LinearLayout
     private lateinit var status: TextView
+    private lateinit var count: TextView
     private val findings = mutableListOf<String>()
-    // Narrow, Brawl Stars/cheat-related indicators only. A match is a clue, not proof.
     private val markers = listOf(
         "gameguardian", "game guardian", "lucky patcher",
         "brawlcheats", "brawl cheats", "brawl hack", "brawl_hack",
@@ -23,37 +25,136 @@ class MainActivity : Activity() {
         "xmodgames", "sb game hacker", "cheat engine"
     )
     private val picker = 41
+    private val bgColor = Color.rgb(10, 14, 23)
+    private val cardColor = Color.rgb(20, 27, 40)
+    private val accent = Color.rgb(105, 145, 255)
+    private val muted = Color.rgb(151, 164, 185)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(12, 16, 25)
-        window.navigationBarColor = Color.rgb(12, 16, 25)
-        val bg = LinearLayout(this).apply {
+        window.statusBarColor = bgColor
+        window.navigationBarColor = bgColor
+        window.decorView.systemUiVisibility = 0
+
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 30, 22, 20)
-            setBackgroundColor(Color.rgb(12, 16, 25))
+            setPadding(dp(20), dp(24), dp(20), dp(18))
+            setBackgroundColor(bgColor)
         }
-        val title = TextView(this).apply { text = "BS CHECKER"; textSize = 27f; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
-        val sub = TextView(this).apply { text = "Только читы и их остатки • v0.03"; textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER }
-        status = TextView(this).apply { text = "Готов к проверке"; textSize = 15f; setTextColor(Color.rgb(110, 210, 170)); setPadding(0, 24, 0, 16) }
-        val apps = Button(this).apply {
-            text = "Проверить установленные приложения"
-            setOnClickListener { scanApps() }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        val folders = Button(this).apply {
-            text = "Проверить файлы и скрытые папки"
-            setOnClickListener {
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                }
-                startActivityForResult(intent, picker)
+        val mark = TextView(this).apply {
+            text = "✓"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            background = shape(accent, 18)
+            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+        heading.addView(label("BS CHECKER", 23f, Color.WHITE, true))
+        heading.addView(label("Проверка устройства • v0.03", 13f, muted))
+        header.addView(mark)
+        header.addView(heading)
+        content.addView(header)
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = shape(cardColor, 18)
+        }
+        statusCard.addView(label("СОСТОЯНИЕ ПРОВЕРКИ", 10f, muted, true))
+        status = label("Готово к проверке", 16f, Color.WHITE, true)
+        status.setPadding(0, dp(7), 0, 0)
+        statusCard.addView(status)
+        count = label("Совпадений пока нет", 12f, muted)
+        count.setPadding(0, dp(4), 0, 0)
+        statusCard.addView(count)
+        val statusParams = LinearLayout.LayoutParams(-1, -2)
+        statusParams.topMargin = dp(24)
+        content.addView(statusCard, statusParams)
+
+        val appButton = actionButton("▣", "Проверить приложения", "Поиск известных названий читов") { scanApps() }
+        val fileButton = actionButton("⌕", "Проверить файлы и папки", "Включая доступные скрытые папки") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             }
+            startActivityForResult(intent, picker)
         }
-        output = TextView(this).apply { text = "Показываются только совпадения по названиям читов."; textSize = 13f; setTextColor(Color.WHITE); setPadding(0, 18, 0, 0) }
-        val scroll = ScrollView(this).apply { addView(output) }
-        bg.addView(title); bg.addView(sub); bg.addView(status); bg.addView(apps); bg.addView(folders)
-        bg.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(bg)
+        val buttonParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        content.addView(appButton, buttonParams)
+        content.addView(fileButton, buttonParams)
+
+        val resultTitle = label("РЕЗУЛЬТАТЫ", 11f, muted, true)
+        resultTitle.setPadding(dp(2), dp(25), 0, dp(10))
+        content.addView(resultTitle)
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results)
+        addResult("Пока нет результатов", "Запусти одну из проверок выше.", false)
+
+        val note = label("Совпадение по названию — только повод проверить объект вручную, не доказательство читов. Android не даёт доступ ко всем данным и полностью удалённым файлам.", 11f, muted)
+        note.setPadding(dp(2), dp(18), dp(2), dp(10))
+        content.addView(note)
+
+        scroll.addView(content)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        setContentView(page)
+    }
+
+    private fun label(textValue: String, size: Float, color: Int, bold: Boolean = false) =
+        TextView(this).apply {
+            text = textValue
+            textSize = size
+            setTextColor(color)
+            typeface = Typeface.create("sans-serif" + if (bold) "-medium" else "", Typeface.NORMAL)
+        }
+
+    private fun shape(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun actionButton(symbol: String, title: String, subtitle: String, action: () -> Unit): LinearLayout {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(14), dp(15), dp(14))
+            background = shape(cardColor, 18)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        val icon = TextView(this).apply {
+            text = symbol
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+            background = shape(Color.rgb(33, 45, 68), 13)
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), 0, 0, 0)
+        }
+        texts.addView(label(title, 15f, Color.WHITE, true))
+        val small = label(subtitle, 11f, muted)
+        small.setPadding(0, dp(3), 0, 0)
+        texts.addView(small)
+        outer.addView(icon)
+        outer.addView(texts)
+        return outer
     }
 
     private fun matches(value: String): List<String> {
@@ -63,12 +164,11 @@ class MainActivity : Activity() {
 
     private fun scanApps() {
         findings.clear()
-        val pm = packageManager
-        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+        val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
         for (app in apps) {
-            val label = pm.getApplicationLabel(app).toString()
-            if (matches(label + " " + app.packageName).isNotEmpty()) {
-                findings.add("Подозрительное приложение: $label")
+            val appLabel = packageManager.getApplicationLabel(app).toString()
+            if (matches(appLabel + " " + app.packageName).isNotEmpty()) {
+                findings.add("Приложение: $appLabel")
             }
         }
         status.text = "Проверка приложений завершена"
@@ -83,36 +183,52 @@ class MainActivity : Activity() {
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: SecurityException) {
-            status.text = "Не удалось получить доступ"
+            status.text = "Нет доступа к выбранной папке"
             return
         }
         val root = DocumentFile.fromTreeUri(this, uri) ?: return
         findings.clear()
         scanTree(root, 0)
-        status.text = "Проверка файлов, включая доступные скрытые папки, завершена"
+        status.text = "Проверка выбранной папки завершена"
         showResults()
     }
 
     private fun scanTree(dir: DocumentFile, depth: Int) {
         if (depth > 20) return
-        // Do not skip dot-prefixed/hidden directories. SAF only exposes locations
-        // the user selected and Android's document provider allows this app to read.
         val children = try { dir.listFiles() } catch (_: Exception) { emptyArray<DocumentFile>() }
-        for (f in children) {
-            val name = f.name ?: continue
+        for (file in children) {
+            val name = file.name ?: continue
             if (matches(name).isNotEmpty()) {
-                val kind = if (f.isDirectory) "Папка" else "Файл/остаток APK"
-                findings.add("$kind с названием, связанным с читами: $name")
+                val kind = if (file.isDirectory) "Папка" else "Файл или остаток"
+                findings.add("$kind: $name")
             }
-            if (f.isDirectory) scanTree(f, depth + 1)
+            if (file.isDirectory) scanTree(file, depth + 1)
         }
     }
 
     private fun showResults() {
-        output.text = if (findings.isEmpty()) {
-            "Совпадений по названиям читов не найдено."
+        results.removeAllViews()
+        val unique = findings.distinct()
+        count.text = if (unique.isEmpty()) "Совпадений по названиям читов не найдено" else "Найдено совпадений: ${unique.size}"
+        if (unique.isEmpty()) {
+            addResult("Ничего подозрительного не найдено", "В доступной области совпадений нет. Это не гарантирует, что устройство полностью чистое.", false)
         } else {
-            findings.distinct().joinToString("\n\n")
+            unique.forEach { addResult(it, "Совпадение по названию — проверь вручную.", true) }
         }
+    }
+
+    private fun addResult(title: String, subtitle: String, warning: Boolean) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = shape(cardColor, 15)
+        }
+        val headline = label((if (warning) "•  " else "✓  ") + title, 14f, if (warning) Color.rgb(255, 190, 105) else Color.WHITE, true)
+        item.addView(headline)
+        val detail = label(subtitle, 11f, muted)
+        detail.setPadding(0, dp(5), 0, 0)
+        item.addView(detail)
+        val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        results.addView(item, params)
     }
 }
