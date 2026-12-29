@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var count: TextView
     private val findings = mutableListOf<String>()
+    private var filenameQuery = ""
     private val markers = listOf(
         "gameguardian", "game guardian", "lucky patcher",
         "brawlcheats", "brawl cheats", "brawl hack", "brawl_hack",
@@ -97,6 +98,29 @@ class MainActivity : Activity() {
         val buttonParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         content.addView(appButton, buttonParams)
         content.addView(fileButton, buttonParams)
+
+        val filenameInput = EditText(this).apply {
+            hint = "Название файла или папки"
+            setHintTextColor(muted)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = shape(cardColor, 14)
+        }
+        val searchButton = actionButton("⌕", "Найти по названию", "Поиск точного слова в выбранной папке") {
+            filenameQuery = filenameInput.text.toString().trim()
+            if (filenameQuery.isBlank()) {
+                status.text = "Сначала введи название"
+            } else {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, picker)
+            }
+        }
+        content.addView(filenameInput, buttonParams)
+        content.addView(searchButton, buttonParams)
 
         val resultTitle = label("РЕЗУЛЬТАТЫ", 11f, muted, true)
         resultTitle.setPadding(dp(2), dp(25), 0, dp(10))
@@ -283,7 +307,8 @@ class MainActivity : Activity() {
         val root = DocumentFile.fromTreeUri(this, uri) ?: return
         findings.clear()
         scanTree(root, 0)
-        status.text = "Проверка выбранной папки завершена"
+        status.text = if (filenameQuery.isBlank()) "Проверка выбранной папки завершена" else "Поиск по названию завершён"
+        filenameQuery = ""
         showResults()
     }
 
@@ -292,8 +317,9 @@ class MainActivity : Activity() {
         val children = try { dir.listFiles() } catch (_: Exception) { emptyArray<DocumentFile>() }
         for (file in children) {
             val name = file.name ?: continue
-            if (matches(name).isNotEmpty()) {
-                val kind = if (file.isDirectory) "Папка" else "Файл или остаток"
+            val queryMatch = filenameQuery.isNotBlank() && name.contains(filenameQuery, ignoreCase = true)
+            if (queryMatch || (filenameQuery.isBlank() && matches(name).isNotEmpty())) {
+                val kind = if (file.isDirectory) "Папка" else "Файл"
                 findings.add("$kind: $name")
             }
             if (file.isDirectory) scanTree(file, depth + 1)
