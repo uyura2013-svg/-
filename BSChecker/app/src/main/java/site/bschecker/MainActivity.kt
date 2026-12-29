@@ -1,6 +1,8 @@
 package site.bschecker
 
 import android.app.Activity
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.os.Bundle
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +10,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.*
 import androidx.documentfile.provider.DocumentFile
 import java.util.Locale
@@ -107,7 +111,97 @@ class MainActivity : Activity() {
 
         scroll.addView(content)
         page.addView(scroll, LinearLayout.LayoutParams(-1, -1))
-        setContentView(page)
+        val root = FrameLayout(this)
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
+
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(28), dp(24), dp(28))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(238, 7, 13, 27), Color.argb(225, 22, 32, 54))
+            )
+        }
+        val glass = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(28), dp(22), dp(24))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(105, 190, 210, 255))
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(115, 220, 235, 255))
+            }
+            elevation = dp(12).toFloat()
+        }
+        val hello = label("BS CHECKER", 13f, Color.rgb(170, 195, 255), true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.18f
+        }
+        val greeting = label("Здравствуйте! 👋", 25f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(12))
+        }
+        val welcomeText = label(
+            "Вы попали на проверку читов чекером.\nУдачи на проверке! 🤗",
+            16f, Color.rgb(230, 237, 250)
+        ).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(5).toFloat(), 1f)
+        }
+        val start = TextView(this).apply {
+            text = "Начать проверку  →"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(83, 123, 245), Color.rgb(112, 91, 225))
+            ).apply { cornerRadius = dp(16).toFloat() }
+            setPadding(dp(22), dp(15), dp(22), dp(15))
+            isClickable = true
+            isFocusable = true
+        }
+        val startParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(25) }
+        glass.addView(hello)
+        glass.addView(greeting)
+        glass.addView(welcomeText)
+        glass.addView(start, startParams)
+        val glassParams = FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply {
+            leftMargin = dp(22)
+            rightMargin = dp(22)
+        }
+        intro.addView(glass, glassParams)
+        root.addView(intro, FrameLayout.LayoutParams(-1, -1))
+        intro.alpha = 0f
+        glass.translationY = dp(22).toFloat()
+        setContentView(root)
+
+        val entrance = AnimatorSet().apply {
+            playTogether(
+                ObjectAnimator.ofFloat(intro, View.ALPHA, 0f, 1f),
+                ObjectAnimator.ofFloat(glass, View.TRANSLATION_Y, dp(22).toFloat(), 0f)
+            )
+            duration = 650
+        }
+        entrance.start()
+        start.setOnClickListener {
+            start.isEnabled = false
+            AnimatorSet().apply {
+                playTogether(
+                    ObjectAnimator.ofFloat(intro, View.ALPHA, 1f, 0f),
+                    ObjectAnimator.ofFloat(glass, View.TRANSLATION_Y, 0f, dp(-18).toFloat())
+                )
+                duration = 350
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        root.removeView(intro)
+                    }
+                })
+                start()
+            }
+        }
     }
 
     private fun label(textValue: String, size: Float, color: Int, bold: Boolean = false) =
