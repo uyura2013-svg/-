@@ -104,7 +104,7 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(Color.WHITE)
             textSize = 14f
-            singleLine = true
+            isSingleLine = true
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = shape(cardColor, 14)
         }
