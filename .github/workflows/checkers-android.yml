@@ -1,4 +1,5 @@
 name: Build Android Checkers
+# Rebuild after RSS Checker folder-name search update
 
 on:
   push:
