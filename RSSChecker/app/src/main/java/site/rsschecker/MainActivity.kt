@@ -36,11 +36,11 @@ class MainActivity : Activity() {
         }
         page.addView(label("RSS CHECKER", 25f, Color.WHITE, true))
         page.addView(label("Realistic Street Soccer • Roblox", 13f, Color.LTGRAY))
-        val intro = label("Проверка названий файлов и папок на возможные остатки Delta и RSS-скриптов.", 14f, Color.rgb(210,220,238))
+        val intro = label("Поиск папок по названию, которое ты введёшь, или проверка доступных имён на маркеры Delta и RSS.", 14f, Color.rgb(210,220,238))
         intro.setPadding(0, dp(22), 0, dp(18))
         page.addView(intro)
         query = EditText(this).apply {
-            hint = "Название файла или папки (необязательно)"
+            hint = "Введи название папки для поиска"
             setHintTextColor(Color.GRAY)
             setTextColor(Color.WHITE)
             textSize = 14f
@@ -115,9 +115,9 @@ class MainActivity : Activity() {
         results.removeAllViews()
         status.text = "Проверка завершена • совпадений: ${matches.distinct().size}"
         if (matches.isEmpty()) {
-            addResult("Совпадений не найдено", "В выбранной доступной папке совпадений нет.", false)
+            addResult("Папки с таким названием не найдены", "В выбранной доступной папке папок с таким названием нет.", false)
         } else {
-            matches.distinct().forEach { addResult(it, "Подозрительное имя. Нужна ручная проверка модератором.", true) }
+            matches.distinct().forEach { addResult(it, "Совпадение по названию. Проверь содержимое вручную.", true) }
         }
     }
 
@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         for (entry in children) {
             val name = entry.name ?: continue
             val lowered = name.lowercase()
-            val found = if (needle.isNotBlank()) lowered.contains(needle.lowercase()) else markers.any { lowered.contains(it) }
+            val found = if (needle.isNotBlank()) entry.isDirectory && lowered.contains(needle.lowercase()) else markers.any { lowered.contains(it) }
             if (found) {
                 val type = if (entry.isDirectory) "Папка" else "Файл"
                 matches.add("$type: $name")
